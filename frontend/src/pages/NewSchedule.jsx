@@ -68,13 +68,18 @@ function AttractionPopup({ attr, active, onAdd, onRemove }) {
   );
 }
 
-export default function Destination() {
+export default function NewSchedule() {
   const [selected, setSelected] = useState([]);
   const [attractions, setAttractions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  // Added schedule creation state
+  const [notes, setNotes] = useState("");
+  const [date, setDate] = useState("");
+  const [status, setStatus] = useState("");
+  const [createdId, setCreatedId] = useState("");
+  const user = JSON.parse(localStorage.getItem("authUser") || "null");
 
-  // Fetch attractions from API
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -91,30 +96,69 @@ export default function Destination() {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
-    const addAttraction = useCallback((attr) => {
-        for (let i = 0; i < selected.length; i++) {
-        if (selected[i].id === attr.id) {
-            return;;
-        }
-        }
-        const updated = [...selected, attr];
-        setSelected(updated);
+  const addAttraction = useCallback((attr) => {
+    if (selected.find(a => a.id === attr.id)) return;
+    setSelected(prev => [...prev, attr]);
   }, [selected]);
 
   const removeSelected = useCallback((id) => {
-    setSelected((prev) => prev.filter((a) => a.id !== id));
+    setSelected(prev => prev.filter(a => a.id !== id));
   }, []);
+
+  const createSchedule = async (e) => {
+    e.preventDefault();
+    if (!user) {
+      setStatus("Login required");
+      return;
+    }
+    if (selected.length === 0) {
+      setStatus("Select at least one attraction");
+      return;
+    }
+    setStatus("Creating schedule...");
+    setCreatedId("");
+    try {
+      // Create schedule
+      const res = await fetch("http://localhost:3001/api/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+            notes,
+          planned_date: date || null
+        })
+      });
+      const sch = await res.json();
+      if (!res.ok) {
+        setStatus("Failed to create schedule");
+        return;
+      }
+      // Add attractions
+      for (const a of selected) {
+        await fetch(`http://localhost:3001/api/schedule/${sch.id}/attractions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attractionId: a.id })
+        });
+      }
+      setStatus("Schedule created");
+      setCreatedId(sch.id);
+      setSelected([]);
+      setNotes("");
+      setDate("");
+    } catch {
+      setStatus("Error");
+    }
+  };
 
   return (
     <div style={styles.page}>
       <h2 style={{ marginLeft: "2.5%" }}>New York</h2>
-
       <div style={styles.content}>
+        {/* Map panel unchanged */}
         <div style={styles.mapPanel}>
           <MapContainer
             center={[40.7128, -74.006]}
@@ -126,50 +170,59 @@ export default function Destination() {
               attribution="&copy; OpenStreetMap"
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            {!loading &&
-              !loadError &&
-              attractions.map((a) => {
-                const active = !!selected.find((s) => s.id === a.id);
-                return (
-                  <Marker
-                    key={a.id}
-                    position={[a.lat, a.lng]}
-                    icon={active ? locationIconSelected : locationIcon}
-                  >
-                    <Popup>
-                      <AttractionPopup
-                        attr={a}
-                        active={active}
-                        onAdd={addAttraction}
-                        onRemove={removeSelected}
-                      />
-                    </Popup>
-                  </Marker>
-                );
-              })}
+            {!loading && !loadError && attractions.map(a => {
+              const active = !!selected.find(s => s.id === a.id);
+              return (
+                <Marker
+                  key={a.id}
+                  position={[a.lat, a.lng]}
+                  icon={active ? locationIconSelected : locationIcon}
+                >
+                  <Popup>
+                    <AttractionPopup
+                      attr={a}
+                      active={active}
+                      onAdd={addAttraction}
+                      onRemove={removeSelected}
+                    />
+                  </Popup>
+                </Marker>
+              );
+            })}
           </MapContainer>
           <div style={styles.legend}>
             {loading && <span style={{ fontSize: "0.7rem" }}>Loading attractions…</span>}
-            {loadError && (
-              <span style={{ fontSize: "0.7rem", color: "#dc2626" }}>
-                {loadError}
-              </span>
-            )}
+            {loadError && <span style={{ fontSize: "0.7rem", color: "#dc2626" }}>{loadError}</span>}
             {!loading && !loadError && (
-              <strong style={{ fontSize: "0.7rem" }}>
-                Open a marker → Add or Remove.
-              </strong>
+              <strong style={{ fontSize: "0.7rem" }}>Open a marker → Add / Remove.</strong>
             )}
           </div>
         </div>
 
+        {/* Right panel extended with schedule form */}
         <div style={styles.attractionsPanel}>
+          <h3>New Schedule</h3>
+        <label style={{ display: "block", marginTop: 12 }}>Planned date</label>
+        <input
+          type="date"
+          value={date}
+          onChange={e => setDate(e.target.value)}
+          style={{ width: "100%", padding: "0.5rem", boxSizing: "border-box" }}
+        />
+        <label style={{ display: "block", marginTop: 12 }}>Notes</label>
+        <textarea
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          rows={3}
+          style={{ width: "100%", padding: "0.5rem", boxSizing: "border-box" }}
+        />
+
           <h3 style={{ marginTop: "10px" }}>Selected Attractions</h3>
-            {selected.length === 0 && !loading && (
-              <p style={styles.empty}>No attractions selected yet.</p>
-            )}
+          {selected.length === 0 && !loading && (
+            <p style={styles.empty}>No attractions selected yet.</p>
+          )}
           <ul style={styles.selectedList}>
-            {selected.map((a) => (
+            {selected.map(a => (
               <li key={a.id} style={styles.selectedItem}>
                 <span>{a.name}</span>
                 <button
@@ -182,6 +235,38 @@ export default function Destination() {
               </li>
             ))}
           </ul>
+
+          <form onSubmit={createSchedule} style={{ marginTop: "1.25rem" }}>
+            <button
+              type="submit"
+              disabled={loading || selected.length === 0}
+              style={{
+                marginTop: 10,
+                padding: "0.5rem 0.9rem",
+                background: selected.length === 0 ? "#9ca3af" : "#2563eb",
+                color: "#fff",
+                border: "none",
+                borderRadius: 6,
+                cursor: selected.length === 0 ? "not-allowed" : "pointer",
+                fontSize: "0.8rem"
+              }}
+            >
+              {status.startsWith("Creating") ? "Creating..." : "Create Schedule"}
+            </button>
+            {status && (
+              <p style={{ fontSize: "0.7rem", marginTop: 6 }}>
+                {status}{" "}
+                {createdId && (
+                  <a
+                    href={`/schedule/${createdId}`}
+                    style={{ textDecoration: "underline" }}
+                  >
+                    View
+                  </a>
+                )}
+              </p>
+            )}
+          </form>
         </div>
       </div>
     </div>

@@ -110,6 +110,9 @@ export default function LoginForm({ onLogin }) {
       >
         {loading ? "Signing in..." : "Login"}
       </button>
+       <p style={{ marginTop: 12, fontSize: 13 }}>
+       Have no account? <a href="/signup">Sgin up</a>
+      </p>
     </form>
   );
 }
