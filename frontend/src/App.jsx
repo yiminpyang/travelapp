@@ -1,46 +1,73 @@
-import { Routes, Route, Link } from "react-router-dom";
-import Home from "./pages/Home.jsx";
-import Destination from "./pages/Destination.jsx";
+import { useEffect, useState } from "react";
+import { Routes, Route } from "react-router-dom";
+import Home from "./pages/Home";
+import Destination from "./pages/Destination";
+import LoginForm from "./pages/Login";
 
 export default function App() {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("authUser");
+    if (stored) setUser(JSON.parse(stored));
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("authUser");
+    setUser(null);
+  };
+
+  const Private = ({ children }) => {
+    if (!user) return <LoginForm />;
+    return children;
+  };
+
   return (
-    <div style={{ flex: 1 }}>
-      <nav
+    <div>
+      <div
         style={{
           display: "flex",
-          alignItems: "center",
           justifyContent: "space-between",
           padding: "0.75rem 1rem",
           borderBottom: "1px solid #ddd",
-          background: "#f9fafb",
         }}
       >
-        <div style={{ display: "flex", gap: "1rem" }}>
-          <Link to="/">Home</Link>
-          <Link to="/destination">Destination</Link>
+        <strong>Travel App</strong>
+        {user ? 
+        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <span style={{ fontSize: 14 }}>Hi, {user?.firstname}</span>
+          <button
+            onClick={logout}
+            style={{
+              background: "#334155",
+              border: "none",
+              color: "#fff",
+              padding: "0.4rem 0.75rem",
+              borderRadius: 4,
+              cursor: "pointer",
+              fontSize: 12,
+            }}
+          >
+            Logout
+          </button>
         </div>
-        <div
-          title="User"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: "50%",
-            background: "#e0e7ff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "1.1rem",
-            cursor: "pointer",
-            userSelect: "none",
-          }}
-        >
-          👤
+        :
+        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <a href="/login" style={{ fontSize: 14 }}>Login</a>
         </div>
-      </nav>
-
+        }
+      </div>
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/destination" element={<Destination />} />
+        <Route
+          path="/home"
+          element={
+            <Private>
+              <Home user={user} />
+            </Private>
+          }
+        />
+        <Route path="/" element={<Destination />} />
+        <Route path="/login" element={<LoginForm />} />
       </Routes>
     </div>
   );

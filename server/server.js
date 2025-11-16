@@ -24,4 +24,23 @@ app.get("/api/attractions", (req, res) => {
   res.json(rows);
 });
 
+app.post("/api/login", (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) return res.status(400).json({ error: "Missing credentials" });
+
+  const userStmt = db.prepare("SELECT * FROM user WHERE email = $u");
+  userStmt.bind({ $u: email });
+  let user = null;
+  if (userStmt.step()) user = userStmt.getAsObject();
+  userStmt.free();
+
+  if (user.password !== password) {
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+
+  return res.json({
+    user: { firstname: user.firstname, lastname: user.lastname, email: user.email },
+  });
+});
+
 app.listen(3001, () => console.log("SQL.js server http://localhost:3001"));
